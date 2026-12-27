@@ -349,10 +349,27 @@ async function main() {
       const applications = [];
       for (const candidate of CANDIDATES) {
         const { expectedRuleScore: _expected, tier: _tier, ...profile } = candidate;
+        // CandidateProfile is global (unique email); org membership is the
+        // OrganizationCandidate link (20261226000000_candidate_global_profiles).
         const candidateRow = await tx.candidateProfile.upsert({
-          where: { organizationId_email: { organizationId: org.id, email: profile.email } },
+          where: { email: profile.email },
           update: { ...profile, status: "ACTIVE", deletedAt: null },
-          create: { ...profile, organizationId: org.id, status: "ACTIVE" },
+          create: { ...profile, status: "ACTIVE" },
+        });
+        await tx.organizationCandidate.upsert({
+          where: {
+            organizationId_candidateId: {
+              organizationId: org.id,
+              candidateId: candidateRow.id,
+            },
+          },
+          update: { status: "ACTIVE", deletedAt: null },
+          create: {
+            organizationId: org.id,
+            candidateId: candidateRow.id,
+            status: "ACTIVE",
+            createdById: recruiter.id,
+          },
         });
 
         const existingApplication = await tx.application.findUnique({
